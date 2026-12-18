@@ -302,8 +302,8 @@ const THEMES={
   rose:{name:'Rose Gold',dot:'#f4a6b8',leaf:['#d93a72','#f0588c','#ff7fa8','#ffa9c4'],leafK:.7,flow:0,gar:['#fff2f5','#ffe0b8'],orn:['#ffffff','#f3c969','#ff6f91'],halo:['#ffe6ee','#ffd27a','#ffc2d1'],acc:'#f4a6b8',heart:'#ff6f91'},
   moon:{name:'Moonlight',dot:'#bcd6ff',leaf:['#5b7fc7','#86a8e8','#bcd6ff','#e6efff'],gar:['#ffffff','#e8f2ff'],orn:['#ffffff','#f3c969','#c7b5ff'],halo:['#ffffff','#ffe9a8','#dbe8ff'],acc:'#dfe9ff',heart:'#ffb3c7'}
 };
-const NAME="from Alpaka";   /* recipient name spelled in particles after the greeting; '' = skip */
-let S={text:'Merry Christmas\nand Happy New Year',theme:'rose',size:1,spin:1,glow:1,snow:.55,hearts:.6,ref:.22};
+const NAME="";   /* recipient name spelled in particles after the greeting; '' = skip */
+let S={text:'Merry Christmas',theme:'rose',size:1,spin:1,glow:1,snow:.55,hearts:.6,ref:.22};
 try{Object.assign(S,JSON.parse(localStorage.getItem('christmasNewYearGreeting')||'{}'))}catch(e){}
 S.text=S.text.replace(/\bmerry\b/gi,'Merry');
 /* Greeting card: add #Name to the link, e.g. …#Amy or …#Mary-Jane */
@@ -638,25 +638,28 @@ try{
 let viewW=8,viewH=8;
 async function buildText(){
   const lines=S.text.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,3);
-  if(!lines.length)lines.push('Merry Christmas','and Happy New Year');
-  if(camera.aspect<.8&&lines.length<3){for(let i=0;i<lines.length&&lines.length<3;i++){const l=lines[i];if(l.length>16&&l.includes(' ')){
+  if(!lines.length)lines.push('Merry Christmas');
+  if(camera.aspect<.8&&lines.length<3){for(let i=0;i<lines.length&&lines.length<3;i++){const l=lines[i];if(l.length>12&&l.includes(' ')){
     const m=l.length/2;let k=-1;for(let q=0;q<l.length;q++)if(l[q]===' '&&(k<0||Math.abs(q-m)<Math.abs(k-m)))k=q;
     lines.splice(i,1,l.slice(0,k),l.slice(k+1));i++;}}}   /* portrait phones: wrap long lines so the script stays legible */
   try{await document.fonts.load('160px "Parisienne"',lines.join(''))}catch(e){}
-  const font='"Parisienne","Great Vibes","Snell Roundhand",cursive',Wc=1400,LH=250,H=LH*lines.length,cv=document.createElement('canvas');cv.width=Wc;cv.height=H;
-  const g=cv.getContext('2d');g.fillStyle=g.strokeStyle='#fff';g.lineWidth=8;g.lineJoin='round';g.textAlign='center';g.textBaseline='middle';
-  lines.forEach((l,j)=>{let fs=j?195:215;g.font=`${fs}px ${font}`;while(g.measureText(l).width>Wc-80&&fs>40){fs-=10;g.font=`${fs}px ${font}`;}g.fillText(l,Wc/2,LH*j+LH/2);g.strokeText(l,Wc/2,LH*j+LH/2);});
-  sampleCanvas(cv,txt,.62,ordT,LH);
+  const font='"Parisienne","Great Vibes","Snell Roundhand",cursive',Wc=1400,cv=document.createElement('canvas');
+  const g=cv.getContext('2d'),fit=(l,fs,max)=>{g.font=`${fs}px ${font}`;while(g.measureText(l).width>Wc-80&&fs>40){fs-=10;g.font=`${fs}px ${font}`;}
+    while(fs+10<=max){g.font=`${fs+10}px ${font}`;if(g.measureText(l).width>Wc-80)break;fs+=10;}return fs;};   /* short lines (phone: Merry / Christmas) grow to fill the width */
+  const big=lines.length>1&&lines.every(l=>l.length<=12),sizes=lines.map((l,j)=>fit(l,j?195:215,big?400:j?195:215)),LH=Math.max(250,Math.round(Math.max(...sizes)*1.02)),H=LH*lines.length;
+  cv.width=Wc;cv.height=H;g.fillStyle=g.strokeStyle='#fff';g.lineWidth=8;g.lineJoin='round';g.textAlign='center';g.textBaseline='middle';
+  lines.forEach((l,j)=>{g.font=`${sizes[j]}px ${font}`;g.fillText(l,Wc/2,LH*j+LH/2);g.strokeText(l,Wc/2,LH*j+LH/2);});
+  sampleCanvas(cv,txt,.62,ordT,LH,13);   /* 13 world units wide max (name uses 11): the greeting reads a little bigger */
   geo.attributes.aText.needsUpdate=true;geo.attributes.aOrd.needsUpdate=true;
-  $('brand').textContent=lines[0];
+  $('brand').textContent=S.text.split('\n')[0].trim()||'Merry Christmas';   /* header keeps the full first line even when the phone splits it */
   if(NAME)buildName();
 }
-function sampleCanvas(cv,out,hFrac,ord,LH){   /* scatter N particles over the opaque pixels of a canvas, sized to fit the view; ord gets the pen order (line by line, left to right) */
+function sampleCanvas(cv,out,hFrac,ord,LH,maxW=11){   /* scatter N particles over the opaque pixels of a canvas, sized to fit the view; ord gets the pen order (line by line, left to right) */
   const Wc=cv.width,H=cv.height,d=cv.getContext('2d').getImageData(0,0,Wc,H).data,P=[];
   for(let y=0;y<H;y+=3)for(let x=0;x<Wc;x+=3)if(d[(y*Wc+x)*4+3]>110)P.push(x,y);
   LH=LH||H;const nL=Math.max(1,Math.round(H/LH)),lo=new Array(nL).fill(Wc),hi=new Array(nL).fill(0);
   for(let k=0;k<P.length;k+=2){const l=Math.min(nL-1,P[k+1]/LH|0);lo[l]=Math.min(lo[l],P[k]);hi[l]=Math.max(hi[l],P[k]);}
-  const ww=Math.min(11,viewW*.9),hh=ww*H/Wc,sc=Math.min(1,(viewH*hFrac)/hh),w2=ww*sc,h2=hh*sc,n=P.length/2;
+  const ww=Math.min(maxW,viewW*.9),hh=ww*H/Wc,sc=Math.min(1,(viewH*hFrac)/hh),w2=ww*sc,h2=hh*sc,n=P.length/2;
   for(let i=0;i<N;i++){
     if(!n){out.set([0,0,0],i*3);continue}
     const j=(R()*n|0)*2;
